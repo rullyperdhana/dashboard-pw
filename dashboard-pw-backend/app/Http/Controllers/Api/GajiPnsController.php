@@ -27,8 +27,16 @@ class GajiPnsController extends Controller
 
         // Filter by SKPD
         if ($request->has('kdskpd')) {
-            $query->where('kdskpd', $request->kdskpd);
+            $query->where('gaji_pns.kdskpd', $request->kdskpd);
         }
+
+        $skpdMode = $request->input('skpd_mode', 'induk');
+        $skpdDisplayExpr = $skpdMode === 'baru'
+            ? 'COALESCE(s2.nmskpd, s1.nmsatker, sm.source_name, sm.nama_skpd, gaji_pns.satker, gaji_pns.skpd)'
+            : 'COALESCE(sm.nama_skpd, s1.nmsatker, s2.nmskpd, gaji_pns.satker, gaji_pns.skpd)';
+        $skpdListExpr = $skpdMode === 'baru'
+            ? 'COALESCE(s2.nmskpd, s1.nmsatker, sm.source_name, sm.nama_skpd, gaji_pns.skpd)'
+            : 'COALESCE(sm.nama_skpd, s1.nmsatker, s2.nmskpd, gaji_pns.skpd)';
 
         // Search
         if ($request->has('search') && $request->search) {
@@ -39,6 +47,7 @@ class GajiPnsController extends Controller
                     ->orWhere('gaji_pns.skpd', 'like', "%{$search}%")
                     ->orWhere('s1.nmsatker', 'like', "%{$search}%")
                     ->orWhere('s2.nmskpd', 'like', "%{$search}%")
+                    ->orWhere('sm.source_name', 'like', "%{$search}%")
                     ->orWhere('sm.nama_skpd', 'like', "%{$search}%");
             });
         }
@@ -48,12 +57,12 @@ class GajiPnsController extends Controller
                 ->on('gaji_pns.kdsatker', '=', 's1.kdsatker');
         })
             ->leftJoin(DB::raw('(SELECT DISTINCT kdskpd, nmskpd FROM satkers) as s2'), 'gaji_pns.kdskpd', '=', 's2.kdskpd')
-            ->leftJoin(DB::raw("(SELECT mp.source_code, s_ref.nama_skpd FROM skpd_mapping mp JOIN skpd s_ref ON mp.skpd_id = s_ref.id_skpd WHERE mp.type IN ('pns', 'all')) as sm"), 'gaji_pns.kdskpd', '=', 'sm.source_code')
+            ->leftJoin(DB::raw("(SELECT mp.source_code, mp.source_name, s_ref.nama_skpd FROM skpd_mapping mp JOIN skpd s_ref ON mp.skpd_id = s_ref.id_skpd WHERE mp.type IN ('pns', 'all')) as sm"), 'gaji_pns.kdskpd', '=', 'sm.source_code')
             ->leftJoin('master_pegawai as mp', 'gaji_pns.nip', '=', 'mp.nip')
             ->leftJoin('ref_eselon as re', 'mp.kdeselon', '=', 're.kd_eselon')
             ->select(
                 'gaji_pns.*',
-                DB::raw('COALESCE(sm.nama_skpd, s1.nmsatker, s2.nmskpd, gaji_pns.satker, gaji_pns.skpd) as skpd_display'),
+                DB::raw("{$skpdDisplayExpr} as skpd_display"),
                 DB::raw('CASE WHEN mp.kdfungsi = "00000" THEN re.uraian ELSE gaji_pns.jabatan END as resolved_jabatan_name')
             );
 
@@ -79,13 +88,13 @@ class GajiPnsController extends Controller
             ->get();
 
         // Available SKPDs for current filter
-        $skpdQuery = GajiPns::select('gaji_pns.kdskpd', DB::raw('COALESCE(sm.nama_skpd, s1.nmsatker, s2.nmskpd, gaji_pns.skpd) as skpd'))
+        $skpdQuery = GajiPns::select('gaji_pns.kdskpd', DB::raw("{$skpdListExpr} as skpd"))
             ->leftJoin('satkers as s1', function ($join) {
                 $join->on('gaji_pns.kdskpd', '=', 's1.kdskpd')
                     ->on('gaji_pns.kdsatker', '=', 's1.kdsatker');
             })
             ->leftJoin(DB::raw('(SELECT DISTINCT kdskpd, nmskpd FROM satkers) as s2'), 'gaji_pns.kdskpd', '=', 's2.kdskpd')
-            ->leftJoin(DB::raw("(SELECT mp.source_code, s_ref.nama_skpd FROM skpd_mapping mp JOIN skpd s_ref ON mp.skpd_id = s_ref.id_skpd WHERE mp.type IN ('pns', 'all')) as sm"), 'gaji_pns.kdskpd', '=', 'sm.source_code')
+            ->leftJoin(DB::raw("(SELECT mp.source_code, mp.source_name, s_ref.nama_skpd FROM skpd_mapping mp JOIN skpd s_ref ON mp.skpd_id = s_ref.id_skpd WHERE mp.type IN ('pns', 'all')) as sm"), 'gaji_pns.kdskpd', '=', 'sm.source_code')
             ->distinct()
             ->orderBy('skpd');
 
@@ -315,6 +324,7 @@ class GajiPnsController extends Controller
             'kdskpd' => $request->kdskpd,
             'jenis_gaji' => $request->jenis_gaji,
             'search' => $request->search,
+            'skpd_mode' => $request->input('skpd_mode', 'induk'),
         ];
 
         $bulan = $request->bulan ? str_pad($request->bulan, 2, '0', STR_PAD_LEFT) : 'ALL';

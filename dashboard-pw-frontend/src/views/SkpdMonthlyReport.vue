@@ -15,6 +15,18 @@
             <p class="text-subtitle-1 text-grey-darken-1">Rekapitulasi gaji per SKPD berdasarkan jenis kepegawaian.</p>
           </v-col>
           <v-col cols="12" md="6" class="d-flex justify-end align-center ga-2 flex-wrap">
+            <v-btn-toggle
+              v-model="selectedSkpdMode"
+              mandatory
+              color="teal"
+              variant="outlined"
+              density="compact"
+              rounded="lg"
+              @update:model-value="summary = {}; fetchData(); preloadSummaries()"
+            >
+              <v-btn value="induk" size="small" prepend-icon="mdi-office-building">SKPD Induk</v-btn>
+              <v-btn value="baru" size="small" prepend-icon="mdi-domain">Unit Baru</v-btn>
+            </v-btn-toggle>
             <v-menu v-model="menu" :close-on-content-click="false">
               <template v-slot:activator="{ props }">
                 <v-btn color="teal" variant="tonal" v-bind="props" prepend-icon="mdi-calendar" size="large">
@@ -156,6 +168,7 @@ const activeTab = ref('all')
 const selectedMonth = ref(new Date().getMonth() + 1)
 const selectedYear  = ref(new Date().getFullYear())
 const selectedJenisGaji = ref('Induk')
+const selectedSkpdMode = ref('induk')
 const selectedPaperSize = ref('a4')
 const paperSizeOptions = [
   { title: 'A4 (Standar)',     value: 'a4' },
@@ -247,7 +260,8 @@ const fetchData = async () => {
         month: selectedMonth.value, 
         year: selectedYear.value, 
         type: activeTab.value,
-        jenis_gaji: selectedJenisGaji.value
+        jenis_gaji: selectedJenisGaji.value,
+        skpd_mode: selectedSkpdMode.value
       }
     })
     items.value = res.data.data
@@ -270,7 +284,8 @@ const preloadSummaries = async () => {
           month: selectedMonth.value, 
           year: selectedYear.value, 
           type: tab.type,
-          jenis_gaji: selectedJenisGaji.value
+          jenis_gaji: selectedJenisGaji.value,
+          skpd_mode: selectedSkpdMode.value
         }
       })
       summary.value[tab.type] = res.data.meta
@@ -288,6 +303,7 @@ const exportData = async (format) => {
         format, 
         type: activeTab.value,
         jenis_gaji: selectedJenisGaji.value,
+        skpd_mode: selectedSkpdMode.value,
         paper_size: selectedPaperSize.value
       },
       responseType: 'blob'

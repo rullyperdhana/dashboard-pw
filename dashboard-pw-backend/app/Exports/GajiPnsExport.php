@@ -25,16 +25,21 @@ class GajiPnsExport implements FromQuery, WithHeadings, WithStyles, ShouldAutoSi
 
     public function query()
     {
+        $skpdMode = $this->filters['skpd_mode'] ?? 'induk';
+        $skpdDisplayExpr = $skpdMode === 'baru'
+            ? 'COALESCE(s2.nmskpd, s1.nmsatker, sm.source_name, sm.nama_skpd, gaji_pns.satker, gaji_pns.skpd)'
+            : 'COALESCE(sm.nama_skpd, s1.nmsatker, s2.nmskpd, gaji_pns.satker, gaji_pns.skpd)';
+
         $query = GajiPns::query()
             ->leftJoin('satkers as s1', function ($join) {
                 $join->on('gaji_pns.kdskpd', '=', 's1.kdskpd')
                     ->on('gaji_pns.kdsatker', '=', 's1.kdsatker');
             })
             ->leftJoin(DB::raw('(SELECT DISTINCT kdskpd, nmskpd FROM satkers) as s2'), 'gaji_pns.kdskpd', '=', 's2.kdskpd')
-            ->leftJoin(DB::raw("(SELECT mp.source_code, s_ref.nama_skpd FROM skpd_mapping mp JOIN skpd s_ref ON mp.skpd_id = s_ref.id_skpd WHERE mp.type IN ('pns', 'all')) as sm"), 'gaji_pns.kdskpd', '=', 'sm.source_code')
+            ->leftJoin(DB::raw("(SELECT mp.source_code, mp.source_name, s_ref.nama_skpd FROM skpd_mapping mp JOIN skpd s_ref ON mp.skpd_id = s_ref.id_skpd WHERE mp.type IN ('pns', 'all')) as sm"), 'gaji_pns.kdskpd', '=', 'sm.source_code')
             ->select(
                 'gaji_pns.*',
-                DB::raw('COALESCE(sm.nama_skpd, s1.nmsatker, s2.nmskpd, gaji_pns.satker, gaji_pns.skpd) as skpd_display')
+                DB::raw("{$skpdDisplayExpr} as skpd_display")
             );
 
         // Filter by period

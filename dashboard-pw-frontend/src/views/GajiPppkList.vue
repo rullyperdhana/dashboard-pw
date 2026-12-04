@@ -69,6 +69,17 @@
                   @update:model-value="fetchData"
                 ></v-select>
                 <v-select
+                  v-model="selectedSkpdMode"
+                  label="Mode Tampilan SKPD"
+                  :items="skpdModeOptions"
+                  item-title="label"
+                  item-value="value"
+                  variant="underlined"
+                  density="compact"
+                  class="mb-3"
+                  @update:model-value="selectedSkpd = null; fetchData()"
+                ></v-select>
+                <v-select
                   v-model="selectedSkpd"
                   label="SKPD"
                   :items="skpdOptions"
@@ -435,6 +446,11 @@ const itemsPerPage = ref(20)
 const stats = ref({ total: 0, total_gaji_pokok: 0, total_kotor: 0, total_bersih: 0 })
 const selectedPeriod = ref(null)
 const selectedSkpd = ref(null)
+const selectedSkpdMode = ref('induk')
+const skpdModeOptions = [
+  { label: 'SKPD Induk (Lama)', value: 'induk' },
+  { label: 'SKPD / Unit Baru', value: 'baru' },
+]
 const selectedJenisGaji = ref('Induk')
 const periodOptions = ref([])
 const skpdOptions = ref([])
@@ -531,6 +547,7 @@ const fetchData = async () => {
       per_page: itemsPerPage.value,
       page: page.value,
       kdskpd: selectedSkpd.value || undefined,
+      skpd_mode: selectedSkpdMode.value,
       jenis_gaji: selectedJenisGaji.value || undefined,
     }
     if (selectedPeriod.value) {
@@ -649,6 +666,7 @@ const exportExcel = async () => {
     const params = {
       search: search.value || undefined,
       kdskpd: selectedSkpd.value || undefined,
+      skpd_mode: selectedSkpdMode.value,
       jenis_gaji: selectedJenisGaji.value || undefined,
     }
     if (selectedPeriod.value) {

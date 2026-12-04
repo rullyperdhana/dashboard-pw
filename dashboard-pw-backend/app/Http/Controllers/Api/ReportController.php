@@ -514,11 +514,19 @@ class ReportController extends Controller
         }
 
         // ── Detailed mode for PNS / PPPK / Gabungan ──────────────────────────
+        $skpdMode = $request->input('skpd_mode', 'induk');
         if (in_array($type, ['pns', 'pppk', 'all'])) {
             $parts = [];
             $params = [];
 
             $typesToInclude = $type === 'all' ? ['pns', 'pppk'] : [$type];
+
+            $kodeSkpdExpr = $skpdMode === 'baru'
+                ? 'g.kdskpd'
+                : 'COALESCE(sm.kode_skpd, g.kdskpd)';
+            $namaSkpdExpr = $skpdMode === 'baru'
+                ? 'COALESCE(s2.nmskpd, sm.source_name, sm.nama_skpd, g.skpd)'
+                : 'COALESCE(sm.nama_skpd, s2.nmskpd, g.skpd)';
 
             foreach ($typesToInclude as $t) {
                 $table = $t === 'pns' ? 'gaji_pns' : 'gaji_pppk';
@@ -527,8 +535,8 @@ class ReportController extends Controller
                 // --- MAIN PAYROLL DATA ---
                 $parts[] = "
                     SELECT
-                        COALESCE(sm.kode_skpd, g.kdskpd) COLLATE utf8mb4_unicode_ci AS kode_skpd,
-                        COALESCE(sm.nama_skpd, s2.nmskpd, g.skpd) COLLATE utf8mb4_unicode_ci AS nama_skpd,
+                        {$kodeSkpdExpr} COLLATE utf8mb4_unicode_ci AS kode_skpd,
+                        {$namaSkpdExpr} COLLATE utf8mb4_unicode_ci AS nama_skpd,
                         COUNT(DISTINCT g.nip)               AS jumlah_pegawai,
                         SUM(g.gaji_pokok)                  AS gapok,
                         SUM(g.tunj_istri)                  AS tj_istri,
@@ -551,7 +559,7 @@ class ReportController extends Controller
                     FROM {$table} g
                     LEFT JOIN (SELECT DISTINCT kdskpd, nmskpd FROM satkers) s2 ON g.kdskpd = s2.kdskpd
                     LEFT JOIN (
-                        SELECT mp.source_code, s2.kode_skpd, s2.nama_skpd
+                        SELECT mp.source_code, mp.source_name, s2.kode_skpd, s2.nama_skpd
                         FROM skpd_mapping mp
                         JOIN skpd s2 ON mp.skpd_id = s2.id_skpd
                         WHERE mp.type IN {$mapType}
@@ -637,8 +645,9 @@ class ReportController extends Controller
                     $pnsTppQuery->where('t.jenis_gaji', $jenisGaji);
                 }
 
-                $pnsTpp = $pnsTppQuery->groupBy(DB::raw('COALESCE(sm.kode_skpd, g.kdskpd)'))
-                    ->select(DB::raw('COALESCE(sm.kode_skpd, g.kdskpd) as skpd_code'), DB::raw('SUM(t.yang_dibayarkan_transfer) as total_tpp'))
+                $tppGroupExpr = $skpdMode === 'baru' ? 'g.kdskpd' : 'COALESCE(sm.kode_skpd, g.kdskpd)';
+                $pnsTpp = $pnsTppQuery->groupBy(DB::raw($tppGroupExpr))
+                    ->select(DB::raw("{$tppGroupExpr} as skpd_code"), DB::raw('SUM(t.yang_dibayarkan_transfer) as total_tpp'))
                     ->pluck('total_tpp', 'skpd_code')
                     ->toArray();
 
@@ -663,8 +672,9 @@ class ReportController extends Controller
                     $pppkTppQuery->where('t.jenis_gaji', $jenisGaji);
                 }
 
-                $pppkTpp = $pppkTppQuery->groupBy(DB::raw('COALESCE(sm.kode_skpd, g.kdskpd)'))
-                    ->select(DB::raw('COALESCE(sm.kode_skpd, g.kdskpd) as skpd_code'), DB::raw('SUM(t.yang_dibayarkan_transfer) as total_tpp'))
+                $tppGroupExpr = $skpdMode === 'baru' ? 'g.kdskpd' : 'COALESCE(sm.kode_skpd, g.kdskpd)';
+                $pppkTpp = $pppkTppQuery->groupBy(DB::raw($tppGroupExpr))
+                    ->select(DB::raw("{$tppGroupExpr} as skpd_code"), DB::raw('SUM(t.yang_dibayarkan_transfer) as total_tpp'))
                     ->pluck('total_tpp', 'skpd_code')
                     ->toArray();
 
@@ -1382,11 +1392,19 @@ class ReportController extends Controller
         }
 
         // ── Detailed mode for PNS / PPPK / Gabungan ──────────────────────────
+        $skpdMode = $request->input('skpd_mode', 'induk');
         if (in_array($type, ['pns', 'pppk', 'all'])) {
             $parts = [];
             $params = [];
 
             $typesToInclude = $type === 'all' ? ['pns', 'pppk'] : [$type];
+
+            $kodeSkpdExpr = $skpdMode === 'baru'
+                ? 'g.kdskpd'
+                : 'COALESCE(sm.kode_skpd, g.kdskpd)';
+            $namaSkpdExpr = $skpdMode === 'baru'
+                ? 'COALESCE(s2.nmskpd, sm.source_name, sm.nama_skpd, g.skpd)'
+                : 'COALESCE(sm.nama_skpd, s2.nmskpd, g.skpd)';
 
             foreach ($typesToInclude as $t) {
                 $table = $t === 'pns' ? 'gaji_pns' : 'gaji_pppk';
@@ -1394,8 +1412,8 @@ class ReportController extends Controller
 
                 $parts[] = "
                     SELECT
-                        COALESCE(sm.kode_skpd, g.kdskpd) COLLATE utf8mb4_unicode_ci AS kode_skpd,
-                        COALESCE(sm.nama_skpd, s2.nmskpd, g.skpd) COLLATE utf8mb4_unicode_ci AS nama_skpd,
+                        {$kodeSkpdExpr} COLLATE utf8mb4_unicode_ci AS kode_skpd,
+                        {$namaSkpdExpr} COLLATE utf8mb4_unicode_ci AS nama_skpd,
                         COUNT(DISTINCT g.nip)               AS jumlah_pegawai,
                         SUM(g.gaji_pokok)                  AS gapok,
                         SUM(g.tunj_istri)                  AS tj_istri,
@@ -1418,7 +1436,7 @@ class ReportController extends Controller
                     FROM {$table} g
                     LEFT JOIN (SELECT DISTINCT kdskpd, nmskpd FROM satkers) s2 ON g.kdskpd = s2.kdskpd
                     LEFT JOIN (
-                        SELECT mp.source_code, s2.kode_skpd, s2.nama_skpd
+                        SELECT mp.source_code, mp.source_name, s2.kode_skpd, s2.nama_skpd
                         FROM skpd_mapping mp
                         JOIN skpd s2 ON mp.skpd_id = s2.id_skpd
                         WHERE mp.type IN {$mapType}
@@ -1503,8 +1521,9 @@ class ReportController extends Controller
                     $pnsTppQuery->where('t.jenis_gaji', $jenisGaji);
                 }
 
-                $pnsTpp = $pnsTppQuery->groupBy(DB::raw('COALESCE(sm.kode_skpd, g.kdskpd)'))
-                    ->select(DB::raw('COALESCE(sm.kode_skpd, g.kdskpd) as skpd_code'), DB::raw('SUM(t.yang_dibayarkan_transfer) as total_tpp'))
+                $tppGroupExpr = $skpdMode === 'baru' ? 'g.kdskpd' : 'COALESCE(sm.kode_skpd, g.kdskpd)';
+                $pnsTpp = $pnsTppQuery->groupBy(DB::raw($tppGroupExpr))
+                    ->select(DB::raw("{$tppGroupExpr} as skpd_code"), DB::raw('SUM(t.yang_dibayarkan_transfer) as total_tpp'))
                     ->pluck('total_tpp', 'skpd_code')
                     ->toArray();
 
@@ -1529,8 +1548,9 @@ class ReportController extends Controller
                     $pppkTppQuery->where('t.jenis_gaji', $jenisGaji);
                 }
 
-                $pppkTpp = $pppkTppQuery->groupBy(DB::raw('COALESCE(sm.kode_skpd, g.kdskpd)'))
-                    ->select(DB::raw('COALESCE(sm.kode_skpd, g.kdskpd) as skpd_code'), DB::raw('SUM(t.yang_dibayarkan_transfer) as total_tpp'))
+                $tppGroupExpr = $skpdMode === 'baru' ? 'g.kdskpd' : 'COALESCE(sm.kode_skpd, g.kdskpd)';
+                $pppkTpp = $pppkTppQuery->groupBy(DB::raw($tppGroupExpr))
+                    ->select(DB::raw("{$tppGroupExpr} as skpd_code"), DB::raw('SUM(t.yang_dibayarkan_transfer) as total_tpp'))
                     ->pluck('total_tpp', 'skpd_code')
                     ->toArray();
 
